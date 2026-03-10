@@ -178,7 +178,7 @@ export function TopBar({
 
   return (
     <div className="relative z-40">
-      <header className="flex items-center justify-between px-2 sm:px-4 h-[42px] bg-card border-b border-border shrink-0">
+      <header className="flex items-center justify-between px-2 sm:px-4 h-[36px] md:h-[42px] bg-card border-b border-border shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <NerveLogo size={24} />
           <span className="hidden sm:inline text-sm sm:text-base font-bold text-primary tracking-[2px] sm:tracking-[4px] [text-shadow:0_0_12px_rgba(232,168,56,0.5),0_0_24px_rgba(232,168,56,0.2)] uppercase truncate">

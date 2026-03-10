@@ -432,27 +432,27 @@ export const InputBar = forwardRef<InputBarHandle, InputBarProps>(function Input
           placeholder="Message..."
           aria-label="Message input"
           rows={1}
-          className="flex-1 font-mono text-[13px] bg-transparent text-foreground border-none px-2.5 py-3 resize-none outline-none min-h-[42px] max-h-[160px]"
+          className="flex-1 font-mono text-[13px] md:text-[13px] text-[15px] bg-transparent text-foreground border-none px-2.5 py-3 resize-none outline-none min-h-[44px] md:min-h-[42px] max-h-[160px]"
         />
         <button
           onClick={() => fileInputRef.current?.click()}
-          className="bg-transparent border-none text-muted-foreground hover:text-primary cursor-pointer px-2 self-stretch flex items-center"
+          className="bg-transparent border-none text-muted-foreground hover:text-primary cursor-pointer px-2 md:px-2 px-3 self-stretch flex items-center min-h-[44px]"
           title="Attach image"
           aria-label="Attach image"
         >
-          <Paperclip size={16} />
+          <Paperclip size={16} className="md:w-4 md:h-4 w-5 h-5" />
         </button>
         <button
           onClick={handleSend}
           disabled={isGenerating}
           aria-label={isGenerating ? "Generating response..." : "Send message"}
           aria-busy={isGenerating}
-          className={`send-btn font-mono bg-primary text-primary-foreground border-none px-4.5 text-sm cursor-pointer font-bold self-stretch flex items-center justify-center transition-transform ${isGenerating ? 'opacity-50 cursor-not-allowed' : 'hover:brightness-110 active:scale-95'} ${sendPulse ? 'animate-send-pulse' : ''} ${sendError ? 'animate-shake' : ''}`}
+          className={`send-btn font-mono bg-primary text-primary-foreground border-none px-4.5 md:px-4.5 px-5 text-sm cursor-pointer font-bold self-stretch flex items-center justify-center transition-transform min-h-[44px] min-w-[48px] ${isGenerating ? 'opacity-50 cursor-not-allowed' : 'hover:brightness-110 active:scale-95'} ${sendPulse ? 'animate-send-pulse' : ''} ${sendError ? 'animate-shake' : ''}`}
         >
-          {isGenerating ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ArrowUp size={16} aria-hidden="true" />}
+          {isGenerating ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ArrowUp size={18} className="md:w-4 md:h-4" aria-hidden="true" />}
         </button>
       </div>
-      <div className="text-[10px] text-muted-foreground px-4 pb-1.5 pl-10 bg-card">
+      <div className="text-[10px] text-muted-foreground px-4 pb-1.5 pl-10 bg-card hidden md:block">
         {voiceState === 'recording'
           ? 'Recording… Left Shift to send · Double Left Shift to discard'
           : voiceState === 'transcribing'

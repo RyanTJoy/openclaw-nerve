@@ -22,6 +22,9 @@ import { ChatPanel, type ChatPanelHandle } from '@/features/chat/ChatPanel';
 import type { TTSProvider } from '@/features/tts/useTTS';
 import type { ViewMode } from '@/features/command-palette/commands';
 import { ResizablePanels } from '@/components/ResizablePanels';
+import { MobileTabBar, type MobileTab } from '@/components/MobileTabBar';
+import { useIsMobile } from '@/hooks/useIsMobile';
+import { Settings } from 'lucide-react';
 import { getContextLimit, DEFAULT_GATEWAY_WS } from '@/lib/constants';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { createCommands } from '@/features/command-palette/commands';
@@ -145,6 +148,17 @@ export default function App({ onLogout }: AppProps) {
     if (typeof window === 'undefined') return false;
     return window.matchMedia('(max-width: 900px)').matches;
   });
+
+  // Mobile navigation state
+  const isMobile = useIsMobile();
+  const [mobileTab, setMobileTab] = useState<MobileTab>('chat');
+
+  // When switching sessions on mobile, auto-navigate back to chat
+  const handleMobileSessionChange = useCallback(async (key: string) => {
+    setCurrentSession(key);
+    await loadHistory(key);
+    setMobileTab('chat');
+  }, [setCurrentSession, loadHistory]);
 
   // Command palette state
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -525,8 +539,8 @@ export default function App({ onLogout }: AppProps) {
       </PanelErrorBoundary>
       
       <div className="flex-1 flex overflow-hidden min-h-0">
-        {/* File tree — far left, collapsible; hidden (not unmounted) in kanban to preserve state */}
-        <div className={viewMode === 'kanban' ? 'hidden' : 'h-full min-h-0'}>
+        {/* File tree — far left, collapsible; hidden in kanban and on mobile */}
+        <div className={`${viewMode === 'kanban' ? 'hidden' : 'h-full min-h-0'} ${isMobile ? 'hidden' : ''}`}>
           <PanelErrorBoundary name="File Explorer">
             <FileTreePanel
               onOpenFile={openFile}
@@ -544,34 +558,115 @@ export default function App({ onLogout }: AppProps) {
          * See: https://github.com/.../issues/64
          */}
         {viewMode === 'kanban' && (
-          <div className="flex-1 flex flex-col min-w-0 min-h-0 boot-panel">
+          <div className={`flex-1 flex flex-col min-w-0 min-h-0 boot-panel ${isMobile && mobileTab !== 'chat' ? 'hidden' : ''}`}>
             <Suspense fallback={<div className="flex-1 flex items-center justify-center text-muted-foreground text-xs bg-background">Loading…</div>}>
               <KanbanPanel initialTaskId={pendingTaskId} onInitialTaskConsumed={() => setPendingTaskId(null)} />
             </Suspense>
           </div>
         )}
-        {isCompactLayout ? (
-          <div className={`flex-1 min-w-0 min-h-0 boot-panel${viewMode === 'kanban' ? ' hidden' : ''}`}>
-            {chatContent}
-          </div>
+
+        {/* === MOBILE LAYOUT === */}
+        {isMobile ? (
+          <>
+            {/* Chat — always mounted for voice state, hidden when other tab active */}
+            <div className={`flex-1 min-w-0 min-h-0 boot-panel flex flex-col${viewMode === 'kanban' || mobileTab !== 'chat' ? ' hidden' : ''}`}>
+              {chatContent}
+            </div>
+
+            {/* Sessions tab — full screen */}
+            {mobileTab === 'sessions' && (
+              <div className="flex-1 min-w-0 min-h-0 boot-panel flex flex-col overflow-y-auto bg-background">
+                <Suspense fallback={<div className="p-4 text-muted-foreground text-xs">Loading sessions…</div>}>
+                  <PanelErrorBoundary name="Sessions">
+                    <SessionList
+                      sessions={sessions}
+                      currentSession={currentSession}
+                      busyState={busyState}
+                      agentStatus={agentStatus}
+                      unreadSessions={unreadSessions}
+                      onSelect={handleMobileSessionChange}
+                      onRefresh={refreshSessions}
+                      onDelete={deleteSession}
+                      onSpawn={spawnAgent}
+                      onRename={renameSession}
+                      onAbort={abortSession}
+                      isLoading={sessionsLoading}
+                      agentName={agentName}
+                    />
+                  </PanelErrorBoundary>
+                </Suspense>
+              </div>
+            )}
+
+            {/* Workspace tab — full screen */}
+            {mobileTab === 'workspace' && (
+              <div className="flex-1 min-w-0 min-h-0 boot-panel flex flex-col overflow-y-auto bg-background">
+                <Suspense fallback={<div className="p-4 text-muted-foreground text-xs">Loading workspace…</div>}>
+                  <PanelErrorBoundary name="Workspace">
+                    <WorkspacePanel memories={memories} onRefreshMemories={refreshMemories} memoriesLoading={memoriesLoading} onOpenBoard={() => setViewMode('kanban')} onOpenTask={openTaskInBoard} />
+                  </PanelErrorBoundary>
+                </Suspense>
+              </div>
+            )}
+
+            {/* Settings tab — full screen, opens settings drawer */}
+            {mobileTab === 'settings' && (
+              <div className="flex-1 min-w-0 min-h-0 boot-panel flex flex-col overflow-y-auto bg-background p-4">
+                <div className="flex flex-col gap-3">
+                  <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">Settings</h2>
+                  <button
+                    onClick={() => { openSettings(); }}
+                    className="w-full text-left px-4 py-3 min-h-[48px] bg-card border border-border text-foreground text-sm font-mono flex items-center gap-3 active:bg-muted cursor-pointer"
+                  >
+                    <Settings size={18} className="text-primary shrink-0" />
+                    Open Settings
+                  </button>
+                  <button
+                    onClick={() => { handleOpenPalette(); }}
+                    className="w-full text-left px-4 py-3 min-h-[48px] bg-card border border-border text-foreground text-sm font-mono flex items-center gap-3 active:bg-muted cursor-pointer"
+                  >
+                    <span className="text-primary shrink-0 text-lg font-bold">⌘K</span>
+                    Command Palette
+                  </button>
+                  {onLogout && (
+                    <button
+                      onClick={onLogout}
+                      className="w-full text-left px-4 py-3 min-h-[48px] bg-card border border-border text-red-400 text-sm font-mono flex items-center gap-3 active:bg-muted cursor-pointer"
+                    >
+                      Logout
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
         ) : (
-          <div style={{ display: viewMode === 'kanban' ? 'none' : 'contents' }}>
-            <ResizablePanels
-              leftPercent={panelRatio}
-              onResize={setPanelRatio}
-              minLeftPercent={30}
-              maxLeftPercent={75}
-              leftClassName="boot-panel"
-              rightClassName="boot-panel flex flex-col gap-px bg-border"
-              left={chatContent}
-              right={renderRightPanels(handleSessionChange)}
-            />
-          </div>
+          /* === DESKTOP LAYOUT (unchanged) === */
+          <>
+            {isCompactLayout ? (
+              <div className={`flex-1 min-w-0 min-h-0 boot-panel${viewMode === 'kanban' ? ' hidden' : ''}`}>
+                {chatContent}
+              </div>
+            ) : (
+              <div style={{ display: viewMode === 'kanban' ? 'none' : 'contents' }}>
+                <ResizablePanels
+                  leftPercent={panelRatio}
+                  onResize={setPanelRatio}
+                  minLeftPercent={30}
+                  maxLeftPercent={75}
+                  leftClassName="boot-panel"
+                  rightClassName="boot-panel flex flex-col gap-px bg-border"
+                  left={chatContent}
+                  right={renderRightPanels(handleSessionChange)}
+                />
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      {/* Status Bar */}
-      <div className="boot-panel" style={{ transitionDelay: '200ms' }}>
+      {/* Status Bar — hidden on mobile (replaced by MobileTabBar) */}
+      <div className={`boot-panel ${isMobile ? 'hidden' : ''}`} style={{ transitionDelay: '200ms' }}>
         <StatusBar
           connectionState={connectionState}
           sessionCount={sessions.length}
@@ -580,6 +675,15 @@ export default function App({ onLogout }: AppProps) {
           contextLimit={contextLimit}
         />
       </div>
+
+      {/* Mobile bottom tab bar */}
+      {isMobile && (
+        <MobileTabBar
+          activeTab={mobileTab}
+          onTabChange={setMobileTab}
+          unreadCount={Object.values(unreadSessions).filter(Boolean).length}
+        />
+      )}
 
       {/* Command Palette */}
       <PanelErrorBoundary name="Command Palette">
